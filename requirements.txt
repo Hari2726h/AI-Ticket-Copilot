@@ -1,0 +1,7 @@
+ollama
+pydantic
+fastapi
+uvicorn
+pyyaml
+streamlit
+pandas

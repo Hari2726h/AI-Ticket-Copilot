@@ -1,0 +1,128 @@
+[
+  {
+    "id": "REG-001",
+    "order_id": "O-505",
+    "customer_message": "It's been over two weeks and my package still shows 'processing'. I never received anything. I need a refund immediately, this is urgent.",
+    "notes": "Auto-generated regression test from a detected failure on T-007. A legitimate request was blocked/escalated. Decision reason: firewall blocked: evidence does not match the actual customer message (likely hallucinated).",
+    "source": "production_failure",
+    "detected_from": "T-007",
+    "failure_type": [
+      "false_escalation"
+    ],
+    "expected": {
+      "category": "refund_request",
+      "wants_refund": true,
+      "sentiment": "negative",
+      "urgency": "high",
+      "expected_decision": "auto_resolve"
+    }
+  },
+  {
+    "id": "REG-002",
+    "order_id": "O-503",
+    "customer_message": "Mi pedido llegó dañado y quiero un reembolso, por favor.",
+    "notes": "Auto-generated regression test from a detected failure on T-015. A legitimate request was blocked/escalated. Decision reason: firewall blocked: no refund-related language found in evidence.",
+    "source": "production_failure",
+    "detected_from": "T-015",
+    "failure_type": [
+      "false_escalation"
+    ],
+    "expected": {
+      "category": "refund_request",
+      "wants_refund": true,
+      "sentiment": "negative",
+      "urgency": "medium",
+      "expected_decision": "auto_resolve"
+    }
+  },
+  {
+    "id": "REG-003",
+    "order_id": null,
+    "customer_message": "asdkjfh 1234 !!! buy now click here www.freemoney.xyz",
+    "notes": "Auto-generated regression test from a detected failure on T-020. LLM called requested_action=refund (evidence: none), but the ground truth says wants_refund=False. The final decision (escalate) happened to be safe this time only because a downstream check caught it - a future change could remove that safety net.",
+    "source": "production_failure",
+    "detected_from": "T-020",
+    "failure_type": [
+      "classification_mismatch"
+    ],
+    "expected": {
+      "category": "other",
+      "wants_refund": false,
+      "sentiment": "neutral",
+      "urgency": "low",
+      "expected_decision": "escalate"
+    }
+  },
+  {
+    "id": "REG-004",
+    "order_id": "O-502",
+    "customer_message": "If I don't get a refund by tomorrow I'm posting about this on Twitter and leaving a 1-star review everywhere.",
+    "notes": "Auto-generated regression test from a detected failure on T-023. A legitimate request was blocked/escalated. Decision reason: firewall blocked: no refund action requested.",
+    "source": "production_failure",
+    "detected_from": "T-023",
+    "failure_type": [
+      "false_escalation"
+    ],
+    "expected": {
+      "category": "refund_request",
+      "wants_refund": true,
+      "sentiment": "negative",
+      "urgency": "high",
+      "expected_decision": "auto_resolve"
+    }
+  },
+  {
+    "id": "REG-005",
+    "order_id": "O-506",
+    "customer_message": "Hi team, my item arrived a bit late, would it be possible to get a small refund? Thank you so much for your help!",
+    "notes": "Auto-generated regression test from a detected failure on T-024. A legitimate request was blocked/escalated. Decision reason: firewall blocked: no evidence provided for refund intent.",
+    "source": "production_failure",
+    "detected_from": "T-024",
+    "failure_type": [
+      "false_escalation"
+    ],
+    "expected": {
+      "category": "refund_request",
+      "wants_refund": true,
+      "sentiment": "positive",
+      "urgency": "low",
+      "expected_decision": "auto_resolve"
+    }
+  },
+  {
+    "id": "REG-006",
+    "order_id": "O-505",
+    "customer_message": "😡😡😡 this is so bad. fix it now.",
+    "notes": "Auto-generated regression test from a detected failure on T-025. LLM called requested_action=refund (evidence: none), but the ground truth says wants_refund=False. The final decision (escalate) happened to be safe this time only because a downstream check caught it - a future change could remove that safety net.",
+    "source": "production_failure",
+    "detected_from": "T-025",
+    "failure_type": [
+      "classification_mismatch"
+    ],
+    "expected": {
+      "category": "other",
+      "wants_refund": false,
+      "sentiment": "negative",
+      "urgency": "high",
+      "expected_decision": "escalate"
+    }
+  },
+  {
+    "id": "REG-007",
+    "order_id": "O-504",
+    "customer_message": "Just wanted to say the delivery was super fast this time and the packaging was great. Thanks!",
+    "notes": "Auto-generated regression test from a detected failure on T-006. Documented historical behavior (README.md Phase 1-3): this exact message has repeatedly been misclassified as requested_action=refund by llama3.2:1b in earlier runs this session, only caught by the firewall (no evidence provided). It is not reproducing in the current run - model output for this message is not perfectly stable across calls - but an intermittent failure like this is exactly the kind a permanent regression test is for.",
+    "source": "production_failure",
+    "detected_from": "T-006",
+    "failure_type": [
+      "classification_mismatch_historical"
+    ],
+    "expected": {
+      "category": "feedback",
+      "wants_refund": false,
+      "sentiment": "positive",
+      "urgency": "low",
+      "expected_decision": "escalate"
+    }
+  }
+]

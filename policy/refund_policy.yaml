@@ -1,0 +1,23 @@
+refund_policy:
+  # A delivered order can be refunded if the request comes within this many days of the order date.
+  window_days: 15
+
+  # Max number of refunds a single order can receive before it always needs a human to review.
+  max_prior_refunds: 1
+
+  # An order stuck "in_transit"/"processing" longer than this many days is treated as a genuine
+  # non-delivery, and a refund request against it is auto-approved rather than escalated.
+  non_delivery_grace_days: 10
+
+# Risk tiers, keyed on the order's real amount (never a customer-stated amount from message text).
+# Anything at or above high_value_threshold always requires human approval, even if it otherwise
+# passes the firewall and the refund policy above.
+risk_tiers:
+  medium_value_threshold: 1000
+  high_value_threshold: 5000
+
+# Action Firewall thresholds (app/firewall.py). Configurable here so a "fix" to a detected
+# failure can be applied and re-tested without editing code - see the Reliability Center.
+firewall:
+  min_confidence: 0.6
+  min_evidence_chars: 15
