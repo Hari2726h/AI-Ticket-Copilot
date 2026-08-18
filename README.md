@@ -1,4 +1,4 @@
-# Kapture SafeResolve — AI Ticket Copilot
+# SafeResolve — AI Ticket Copilot
 
 An AI ticket-triage system for customer support, built around one rule: **the model reads,
 deterministic code decides.** An LLM classifies incoming tickets and extracts supporting
