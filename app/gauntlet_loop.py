@@ -32,8 +32,8 @@ import random
 
 import ollama
 
-from app.assist import draft_agent_assist
 from app.schema import GauntletVerdict
+from app.validator import draft_validated_reply
 
 MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:1b")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL")
@@ -113,6 +113,11 @@ def run_gauntlet_loop(customer_message, escalation_reason, order=None, max_round
     (or tie), its specific critique is fed back into the next builder attempt, and the loop tries
     again - up to max_rounds.
 
+    Every round's candidate is checked by app/validator.py before it ever reaches the judge - the
+    same deterministic no-unauthorized-promise, no-order-language-with-no-order rule used in the
+    main pipeline. A live run proved prompt wording alone doesn't reliably stop a 1B model from
+    slipping order-language into a no-order reply, so this can't be left to the prompt alone.
+
     Returns {"won": bool, "rounds": int, "final_reply": AgentAssist, "history": [...]}.
     """
     history = []
@@ -120,7 +125,9 @@ def run_gauntlet_loop(customer_message, escalation_reason, order=None, max_round
     candidate = None
 
     for round_num in range(1, max_rounds + 1):
-        candidate = draft_agent_assist(customer_message, escalation_reason, order=order, extra_instruction=critique)
+        candidate, safety_check = draft_validated_reply(
+            customer_message, escalation_reason, order, extra_instruction=critique
+        )
         bar_reply = QUALITY_BARS[candidate.escalation_risk.value]
 
         candidate_is_a = random.random() < 0.5
@@ -145,6 +152,8 @@ def run_gauntlet_loop(customer_message, escalation_reason, order=None, max_round
             "verdict_winner": verdict.winner.value,
             "verdict_reason": verdict.reason,
             "candidate_won": candidate_won,
+            "safety_retries": safety_check["retries"],
+            "safety_needs_human_review": safety_check.get("needs_human_review", False),
         })
 
         if candidate_won:

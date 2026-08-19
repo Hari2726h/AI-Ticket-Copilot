@@ -205,7 +205,9 @@ def render_result(message, result, key_prefix="queue"):
                 "Builder drafts a reply. A separate, fresh-context critic blind-compares it "
                 "against a curated 'undeniably good' reference reply for this risk tier - it "
                 "never knows which one is the draft. Loses → the specific critique feeds back "
-                "into a rewrite. Loops until it wins, capped at 3 rounds for latency/cost."
+                "into a rewrite. Loops until it wins, capped at 3 rounds for latency/cost. A "
+                "'tie' verdict also counts as a pass for the candidate, by design - matching the "
+                "bar is treated as a legitimate outcome, not just beating it."
             )
             st.caption(
                 f"Judge model: `{JUDGE_MODEL or MODEL}`"
@@ -239,6 +241,19 @@ def render_result(message, result, key_prefix="queue"):
                             f"quality bar = Reply {bar_slot} (re-randomized every round, so \"Reply A\" "
                             "isn't the same thing across rounds)"
                         )
+                        if h.get("safety_retries", 0) > 0:
+                            st.info(
+                                f"🔁 This round's candidate was regenerated {h['safety_retries']} "
+                                "time(s) by the deterministic safety validator (unauthorized "
+                                "promise or order-language-with-no-order) before being shown here "
+                                "or sent to the judge."
+                            )
+                        if h.get("safety_needs_human_review"):
+                            st.error(
+                                "⚠️ This round's candidate still failed the safety validator after "
+                                "all retries - treat this draft as needing human review regardless "
+                                "of how the judge scores it."
+                            )
                         col_cand, col_bar = st.columns(2)
                         col_cand.markdown(f"*Candidate (builder draft) — was Reply {h['candidate_slot']}*")
                         col_cand.caption(h["candidate_reply"])
@@ -246,8 +261,11 @@ def render_result(message, result, key_prefix="queue"):
                         col_bar.caption(h["bar_reply"])
                         if h["verdict_winner"] == "tie":
                             st.caption(
-                                "Judge's verdict: **tie** (ties count as a pass for the candidate, by "
-                                f"this module's design - the judge did not prefer either reply) — "
+                                "Judge's verdict: **tie** → counted as a candidate pass (see design "
+                                "note above). The reasoning below is the judge's own text and can "
+                                "still read as favoring one side even though the structured verdict "
+                                "says tie - that mismatch is a known small-model judgment limit, not "
+                                "a parsing bug — "
                                 f"{h['verdict_reason']}"
                             )
                         else:

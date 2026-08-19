@@ -1121,3 +1121,61 @@ still followed by the judge's actual reasoning so nothing is hidden. Re-verified
 toward one reply despite the structured field saying "tie" (e.g. "Reply B is more empathetic...
 while Reply A is more direct but lacks concrete next steps") - the same disclosed small-model
 inconsistency as bug 3, now honestly labeled instead of overstated as a decisive candidate win.
+
+## The Gauntlet Loop, round 5: the tie caption asserted something false about the judge's own reasoning
+
+A live run on T-009 produced a round where `verdict_winner == "tie"` but the judge's own reasoning
+was not neutral at all: "Reply A's empathetic tone and promise of a concrete next step... are more
+genuinely helpful than Reply B's direct ask for info, which feels like an afterthought" - a clear
+preference for the bar (Reply A), sitting directly under a caption that read "(...the judge did not
+prefer either reply)". That parenthetical was a claim I wrote into the UI, not something the judge
+said - and in this instance it was simply false, contradicted by the very reasoning text next to it.
+
+This is a different bug from the tie-counts-as-a-win design itself, which is intentional and stays:
+matching the quality bar is a legitimate pass, not just beating it. The bug was asserting the
+judge's internal state ("did not prefer either reply") as fact when the only ground truth available
+is the free text, which can and does still lean one way even when the structured field says tie -
+the same small-model verdict/reasoning mismatch already disclosed for bug 3. Fixed by removing the
+false claim: the round caption now says a tie counts as a pass "by design" (a policy statement,
+true regardless of the model) and explicitly flags that the reasoning text beneath it may still read
+as non-neutral, without asserting what the judge did or didn't feel. The design rationale itself
+(why ties pass) was also promoted out of the per-round caption into the panel's permanent intro
+text, so it reads as a stated policy rather than an excuse invented per-round.
+
+## The Gauntlet Loop, round 6: the order-language fix was a mitigation, not a guarantee - closed the gap deterministically
+
+Right after the round-3 fix (rewriting `app/assist.py`'s `SYSTEM_PROMPT` to gate order-language on
+the ticket actually involving an order) shipped and passed 8/8 clean verification runs, a live
+browser run on the same T-009-style login ticket produced *"look up any previous orders or requests
+related to it"* anyway - on the freshly restarted server, with the fix genuinely loaded. The
+verification wasn't wrong; it was a small sample. A 1B model does not follow a prompt instruction
+100% of the time, and no amount of better wording changes that - the 8/8 clean streak was a lucky
+sample, not a guarantee, and treating it as one would have been the same overclaiming mistake this
+project exists to avoid elsewhere.
+
+The actual fix: this project already has a deterministic answer to "the model's free text can't be
+fully trusted, even with a good prompt" - `app/validator.py`'s `validate_reply()` plus a retry loop,
+already used in `app/pipeline.py` to catch unauthorized refund promises. That pattern was never
+applied to the Gauntlet Loop's own builder calls, which is the actual gap - not the prompt wording.
+Fixed by:
+- Extending `validate_reply()` to also flag order-related language when `order is None` (regex
+  `\border(s)?\b` with a negative lookbehind so "in order to" doesn't false-positive), alongside
+  the existing unauthorized-refund-promise check.
+- Extracting the retry loop itself into a new shared `draft_validated_reply()` in
+  `app/validator.py` (previously duplicated as a private function in `app/pipeline.py`), so both
+  `app/pipeline.py` and `app/gauntlet_loop.py` hold every builder call to the identical
+  deterministic rule - not one prompt-only path and one checked path.
+- Wiring `app/gauntlet_loop.py`'s per-round candidate draft through this shared helper instead of
+  calling `draft_agent_assist()` directly, so a violation is caught and regenerated with an
+  explicit correction hint *before* it's ever shown to the judge or the agent.
+- Surfacing this in `viewer/app.py`: a round now shows "🔁 regenerated N time(s) by the
+  deterministic safety validator" when it fired, and a hard error if a round still fails validation
+  after all retries.
+
+Verified two ways, not just one: (1) a forced-failure unit test that mocks the builder to return an
+order-mentioning draft on attempt 1, confirms `draft_validated_reply()` catches it, retries with
+`ORDER_RETRY_HINT`, and returns the clean second draft with `retries: 1` - proving the mechanism
+itself, not hoping the model behaves; (2) 16 fresh Gauntlet Loop rounds on the same login ticket via
+`run_gauntlet_loop()`, zero order-language leaks. `app/pipeline.py` was refactored to delegate to
+the same shared helper rather than duplicate it, and re-verified end-to-end via `process_ticket()`
+on a real refund ticket to confirm the existing refund-promise retry behavior is unchanged.

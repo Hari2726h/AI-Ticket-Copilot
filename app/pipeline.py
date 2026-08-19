@@ -1,6 +1,5 @@
 import time
 
-from app.assist import draft_agent_assist
 from app.audit import log_decision, new_timestamp
 from app.autonomy import compute_trust_score
 from app.db import get_order_status
@@ -9,29 +8,19 @@ from app.firewall import compute_risk, run_gauntlet
 from app.llm import MODEL, analyze_ticket
 from app.pii_firewall import redact_pii, restore_pii
 from app.policy import check_rules
-from app.validator import RETRY_HINT, validate_reply
+from app.validator import draft_validated_reply
 from app.verifier import verify_analysis
-
-MAX_REPLY_RETRIES = 2
 
 
 def _draft_validated_reply(message, decision, order):
-    """Draft a reply, then check it against app/validator.py. If it violates the no-unauthorized-
-    refund rule, regenerate with an explicit correction hint - up to MAX_REPLY_RETRIES times."""
-    extra_instruction = None
-    assist = None
-    validation = None
-
-    for attempt in range(MAX_REPLY_RETRIES + 1):
-        assist = draft_agent_assist(message, decision["reason"], order=order, extra_instruction=extra_instruction)
-        validation = validate_reply(assist.draft_reply, decision)
-        validation["retries"] = attempt
-        if validation["valid"]:
-            return assist, validation
-        extra_instruction = RETRY_HINT
-
-    validation["needs_human_review"] = True
-    return assist, validation
+    """Draft a reply, then check it against app/validator.py's deterministic rules (no
+    unauthorized refund promise, no order-language when there's no order on file). Regenerates
+    with an explicit correction hint on violation - see app/validator.py for the retry loop,
+    shared with app/gauntlet_loop.py so every builder call is held to the same rule."""
+    return draft_validated_reply(
+        message, decision["reason"], order,
+        is_auto_resolve=(decision["action"] == "auto_resolve"),
+    )
 
 
 def process_ticket(ticket):
