@@ -1063,3 +1063,37 @@ round)" rather than a bare letter. Verified via two direct Python runs of `run_g
 with the new render logic applied by hand to the returned history: one where the candidate drew
 slot B and won as "Reply B", one where it drew slot A and won as "Reply A" - both now unambiguous
 without needing to know the internal randomization to read them correctly.
+
+## The Gauntlet Loop, round 3: the UI fix surfaced a real live run for outside review, which caught two more issues, one fixed and one disclosed
+
+With the slot-transparency fix in place, a live run on a genuine login/password ticket (no order
+attached) went back through the same outside review. Verdict: "the A/B randomization display is
+fixed and now understandable, but the judge's reasoning is still contradictory, and the final
+reply incorrectly mentions 'look up the order' for a login problem." Both were real and specific
+enough to check.
+
+**Bug 5, fixed: order-language was still leaking into replies for tickets that have nothing to do
+with an order.** The candidate's draft correctly asked for the *account email* rather than an
+order number - the earlier fix (`app/assist.py`'s conditional instruction) worked for that part -
+but the sentence still ended with "...so I can look up the **order**". Root cause: that per-call
+instruction only lives in `user_content`, but `SYSTEM_PROMPT` (sent on every call, unconditionally)
+still carried the old, unqualified line: "the single most useful thing you can do is explicitly ask
+the customer for their order number/ID." That line was competing with the correct per-ticket
+instruction and pulling word choice back toward order/refund framing even when the model correctly
+avoided asking for an order number. Fixed by rewriting `SYSTEM_PROMPT` itself to say order-related
+language is only appropriate when the ticket actually involves one, and explicitly to never use it
+for a login/password/account issue. Verified with three separate direct Python runs of the same
+login ticket after the fix: zero occurrences of the word "order" in any of the three drafts (down
+from every single Gauntlet Loop draft on this ticket before the fix).
+
+**A second issue, disclosed rather than fully fixed: the judge's stated reasoning attributed a
+phrase to the wrong reply.** In the same live run, the judge picked the candidate and justified it
+partly with "...sets a specific expectation (coming back to customer directly)" - but that phrase
+was verbatim from the *bar* reply, not the candidate's. This is a sharper, more concrete instance
+of the same small-model-judgment unreliability already disclosed in this module's docstring
+(deviation #3) and in `app/verifier.py`. Tightened `JUDGE_SYSTEM_PROMPT` to explicitly instruct the
+judge to only describe what's actually written in the reply it's crediting, never attribute a
+phrase from one reply to the other - a real mitigation, not a full fix, since a 1B model can still
+misattribute content under this instruction. The honest fix for this class of problem remains what
+`JUDGE_MODEL` already provides: run the critic on a genuinely distinct, stronger model the moment
+one is available.

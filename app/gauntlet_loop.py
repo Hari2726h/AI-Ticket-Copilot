@@ -78,7 +78,9 @@ promises a refund/discount/concession outright (only a human agent may promise t
 
 Default to skepticism. Call it a "tie" only if the two replies are truly indistinguishable in \
 quality - not because you're being diplomatic. Never give a score out of 10 - pick A, B, or tie, \
-and say why in one or two sentences, specific enough that a writer could act on it."""
+and say why in one or two sentences, specific enough that a writer could act on it. Your reason \
+must only describe what is actually written in the reply you're crediting - never attribute a \
+phrase, promise, or detail to a reply that doesn't contain it, even if it appears in the other one."""
 
 
 def judge_reply_pair(customer_message, escalation_reason, reply_a, reply_b):

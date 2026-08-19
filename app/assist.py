@@ -12,10 +12,11 @@ not be auto-resolved. Read the customer's message and the reason it was escalate
 - summary: one sentence describing what the customer wants, for an agent skimming a queue.
 - draft_reply: a short, polite reply the agent could send after light editing. Acknowledge the \
 customer's issue specifically. Do NOT promise a refund, discount, or any other concession - the \
-agent decides that. If relevant, say the request is being reviewed by the team. If you are told \
-no order is on file for this ticket, the single most useful thing you can do is explicitly ask \
-the customer for their order number/ID in the reply - don't just vaguely mention "additional \
-information", name the specific thing needed.
+agent decides that. If relevant, say the request is being reviewed by the team. If you're asked \
+to request specific information from the customer, name the specific thing needed - don't just \
+vaguely mention "additional information". Only mention an order, order number, or order ID if \
+the customer's issue actually involves one - never use order-related language for an unrelated \
+issue like a login, password, or account problem.
 - escalation_risk: "high" if the customer sounds angry, mentions repeated contact, threatens to \
 leave/chargeback/go to social media; "medium" if frustrated but reasonable; "low" if calm or \
 neutral."""
