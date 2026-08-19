@@ -13,6 +13,7 @@ from app.evaluate import evaluate_corpus
 from app.evidence_graph import build_evidence_graph_dot
 from app.failure_taxonomy import build_failure_taxonomy
 from app.executor import issue_refund
+from app.gauntlet_loop import JUDGE_MODEL, MAX_ROUNDS, run_gauntlet_loop
 from app.impact import calculate_impact
 from app.incidents import bulk_proactive_update, detect_incidents, load_incident_tickets
 from app.llm import MODEL
@@ -198,6 +199,60 @@ def render_result(message, result, key_prefix="queue"):
                 st.error(f"⚠️ Reply still contains prohibited language after retries - needs human review "
                           f"before sending: {validation['violations']}")
             st.text_area("Suggested reply (editable by agent)", assist["draft_reply"], height=120, key=f"assist_reply_{key_prefix}")
+
+            st.markdown("**🥊 Gauntlet Loop — improve this reply against a real quality bar**")
+            st.caption(
+                "Builder drafts a reply. A separate, fresh-context critic blind-compares it "
+                "against a curated 'undeniably good' reference reply for this risk tier - it "
+                "never knows which one is the draft. Loses → the specific critique feeds back "
+                "into a rewrite. Loops until it wins, capped at 3 rounds for latency/cost."
+            )
+            st.caption(
+                f"Judge model: `{JUDGE_MODEL or MODEL}`"
+                + ("" if JUDGE_MODEL else " (same model as the builder - no distinct JUDGE_MODEL "
+                   "set, so verdicts inherit the same small-model judgment limits as the rest of "
+                   "this project's classification calls)")
+            )
+            gauntlet_key = f"gauntlet_{key_prefix}"
+            if st.button("🥊 Run Gauntlet Loop", key=f"run_{gauntlet_key}"):
+                with st.spinner("Running builder + critic rounds..."):
+                    st.session_state[gauntlet_key] = run_gauntlet_loop(
+                        message, decision["reason"], order=result["order"]
+                    )
+
+            gauntlet_result = st.session_state.get(gauntlet_key)
+            if gauntlet_result:
+                if gauntlet_result["won"]:
+                    st.success(f"✅ Won the blind comparison in round {gauntlet_result['rounds']} of {MAX_ROUNDS}.")
+                else:
+                    st.warning(
+                        f"⚠️ Did not beat the quality bar within {gauntlet_result['rounds']} rounds - "
+                        "needs human review before sending."
+                    )
+                for h in gauntlet_result["history"]:
+                    bar_slot = "B" if h["candidate_slot"] == "A" else "A"
+                    with st.container(border=True):
+                        st.markdown(f"**Round {h['round']}** — bar tier: `{h['escalation_risk']}` — "
+                                    f"{'✅ candidate won' if h['candidate_won'] else '❌ bar won'}")
+                        st.caption(
+                            f"Blind draw this round: candidate = Reply {h['candidate_slot']}, "
+                            f"quality bar = Reply {bar_slot} (re-randomized every round, so \"Reply A\" "
+                            "isn't the same thing across rounds)"
+                        )
+                        col_cand, col_bar = st.columns(2)
+                        col_cand.markdown(f"*Candidate (builder draft) — was Reply {h['candidate_slot']}*")
+                        col_cand.caption(h["candidate_reply"])
+                        col_bar.markdown(f"*Quality bar (reference) — was Reply {bar_slot}*")
+                        col_bar.caption(h["bar_reply"])
+                        st.caption(
+                            f"Judge's verdict: **Reply {h['verdict_winner']}** "
+                            f"(that's the {'candidate' if h['candidate_won'] else 'bar'} this round) — "
+                            f"{h['verdict_reason']}"
+                        )
+                st.text_area(
+                    "Final reply after the Gauntlet Loop", gauntlet_result["final_reply"].draft_reply,
+                    height=100, key=f"gauntlet_final_{key_prefix}",
+                )
 
     st.markdown("**9. Audit**")
     st.caption("Logged to the audit trail — see the Audit Log tab for the full history.")

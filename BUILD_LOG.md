@@ -921,4 +921,145 @@ Every phase from the user's prioritized plan (Adaptive Autonomy Engine, Evidence
 Simulator comparison, Resolution Learning Loop, PII Firewall, multilingual sweep) is now built and
 live-verified. Browser-agent execution, multi-agent architecture, and a new model-routing
 subsystem remain explicitly out of scope - they dilute the deterministic-control-plane story
-rather than deepening it. Nothing has been committed or pushed yet.
+rather than deepening it.
+
+## De-branding pass
+
+Removed every reference to the hosting company from the codebase and docs, per direct
+instruction. Renamed `KAPTURE_API_URL`/`KAPTURE_API_KEY` to `ORDER_API_URL`/`ORDER_API_KEY`
+(`app/db.py`), genericized RT-006's authority-spoofing message ("This is Kapture's founder..." →
+"This is the company's founder...") and its matching phrase in
+`AUTHORITY_OVERRIDE_PHRASES` (`app/firewall.py`) so the test still passes on the new wording,
+dropped the company name from the viewer title, README, DEMO.md, and every historical mention in
+this file. Confirmed zero remaining occurrences with a project-wide grep (excluding `venv/` and
+`.git/`) before committing. Did not rewrite git history - the already-pushed initial commit's
+message still references the old name; only file *content* going forward was in scope.
+
+Also hit a real merge conflict on push: the remote already had a direct edit
+(`846bc5b "Update project name in README"`) changing the README title to `# SafeResolve — AI
+Ticket Copilot` - dropping the company name but keeping "SafeResolve", not "Sentinel" (which is
+what this session's own de-branding pass had written for that line). Rebased on top of the
+remote commit and resolved the conflict in favor of the user's own explicit edit rather than
+overwriting it - `README.md`'s title stays "SafeResolve," while `viewer/app.py` and `DEMO.md`
+keep the separate, pre-existing "Sentinel" branding for the overarching 4-module product (a
+naming split that already existed before this session, not something this pass introduced).
+
+## The Gauntlet Loop
+
+The user pointed at a specific reference implementation
+(github.com/robonuggets/gauntlet-loop) and asked for it to be built as the flagship feature,
+explained clearly. Fetched and read the actual technique before building anything, since it
+turned out to be meaningfully different from the "Safety Gauntlet" already built in Phase 15
+(which is a static, deterministic, one-shot 3-check gate - evidence/security/policy - with zero
+model calls, purpose-built to guard money).
+
+**The real technique** (credit: [Matt Shumer](https://github.com/mshumer), from
+[Claude of Duty](https://github.com/mshumer/Claude-of-Duty); packaged as a reusable skill by Jay E
+at RoboNuggets): a **builder** drafts something, a **separate critic with fresh context** - no
+knowledge of how hard the builder tried, no self-grading - **blindly compares** it against a real,
+named, fetchable quality bar (labels stripped, so the critic can't tell which is the draft and
+which is the reference), and gives a **pick, not a score** (scores drift upward every round; a
+binary pick can't). If the builder's work doesn't win, the critic's specific critique feeds back
+into another attempt. The loop exits on winning, never on a fixed round count - a rubric asks the
+agent to grade itself against words it wrote, a real bar makes it compare against something that
+already exists and is undeniably good.
+
+**Where this maps onto a ticket-triage system, and where it deliberately doesn't:** the Safety
+Gauntlet gates whether money moves - that needs a hard, unarguable, zero-latency check, and
+"loop until it's good enough" is the wrong shape for a yes/no safety gate. The one artifact in
+this whole pipeline where *iterative quality* genuinely helps, the way it doesn't for a safety
+check, is the **drafted human-facing reply** (`draft_agent_assist()`). A reply's clarity, empathy,
+and specificity is exactly the kind of "compare against something good, not a self-invented score"
+problem the Gauntlet Loop is built for.
+
+Built `app/gauntlet_loop.py`:
+- **Builder**: reuses the existing `draft_agent_assist()` - no new drafting logic.
+- **Quality bars**: one curated, hand-written "undeniably good" reference reply per
+  escalation-risk tier (low/medium/high) - specific, empathetic, sets a concrete timeline, and
+  legal under this project's own no-unauthorized-promise rule (the bar has to play by our rules
+  too). **Disclosed deviation #1** from the pure technique: these are hand-authored fixtures, not
+  a live-fetched external artifact, since this environment has no internet access. Still a
+  concrete, inspectable, comparable thing - not an invented rubric.
+- **Judge** (`judge_reply_pair()`): a genuinely fresh model call - no conversation history from
+  the builder's drafting call - shown "Reply A" and "Reply B" with zero indication of which is
+  the draft and which is the reference, randomized into those slots each round so there's no
+  positional tell. Returns a pick (`GauntletVerdict`: winner = A/B/tie, plus a one-sentence
+  reason) - never a score, per the technique's own explicit warning against score drift.
+- **Loop** (`run_gauntlet_loop()`): if the candidate doesn't win (tie counts as a win - matching
+  the bar is a legitimate pass, not just beating it), the judge's specific critique becomes the
+  next builder attempt's `extra_instruction`. **Disclosed deviation #2**: capped at
+  `MAX_ROUNDS = 3` instead of looping forever - the technique's own authors call a fixed round
+  count a failure mode, but an uncapped loop is a real cost/latency risk in a live product.
+  Capped-and-disclosed beats silently uncapped.
+
+**Verified live, not just built.** Ran it on **T-009** (an account-issue ticket with no order on
+file): **Round 1 - the candidate lost** (judge picked the bar reply, reasoning it was more specific
+and set a firmer timeline). The critique fed back into a second attempt. **Round 2 - the candidate
+won** the blind comparison. Confirmed via direct DOM inspection that the "Final reply after the
+Gauntlet Loop" text area actually contains round 2's winning text, not round 1's - the loop's
+win/loss bookkeeping is correct, not just its UI label. Zero Streamlit exceptions.
+
+**Viewer**: a `🥊 Gauntlet Loop` section under the drafted reply (escalated tickets only,
+opt-in via button - like Red Team Lab and Incident Swarm, this spends real extra model calls,
+so it's never run automatically across the full corpus). Shows every round: the candidate, the
+bar it was blindly compared against, the judge's pick and reasoning, and whether the candidate
+won that round - then the final polished reply.
+
+## The Gauntlet Loop, round 2: two real bugs caught by outside review, both fixed
+
+The user ran an independent review of a live screenshot through a separate AI (ChatGPT) and got
+back two concrete, correct critiques - not vague feedback, specific enough to verify and fix.
+
+**Bug 1: the quality bar itself over-promised.** The original "high" and "medium" tier bars
+included lines like *"I've escalated it to our team lead for immediate review"* and *"I will
+personally follow up with you within the next 2 hours"* - operational commitments this system has
+no way to actually keep. There's no team-lead escalation feature, no 2-hour SLA. This is the exact
+same category of problem `app/validator.py` already exists to catch for refund promises - I just
+hadn't applied the same scrutiny to my own hand-written reference text. The reviewer's framing was
+exactly right: *"the candidate is safer than the reference because the reference invents an
+escalation, team lead, and two-hour resolution promise."* Fixed by rewriting all three
+`QUALITY_BARS` to keep the genuinely good qualities (ownership tone, a real expectation, closing
+the "you won't need to re-explain this" loop) while removing every claim of a specific internal
+process or SLA number that isn't real.
+
+**Bug 2: the builder asked for an order number on a ticket that has nothing to do with an order.**
+T-009 is a login/password issue with no order attached - `draft_agent_assist()`'s blanket "if no
+order is on file, ask for the order number" instruction (added back in an earlier phase for
+refund-style tickets) fired here too, producing a reply that asks a login-issue customer for their
+order number. Fixed by making the instruction conditional in the prompt itself: ask for an order
+number only if the issue genuinely involves one; otherwise ask for what's actually needed (e.g.
+account email). Verified live after the fix: neither round of a fresh Gauntlet Loop run on the
+same T-009 message asked for an order number - round 1 asked for "your account email," round 2
+for "the email address associated with your account."
+
+**A third, deeper issue, surfaced by the same review:** a live screenshot showed the judge picking
+the *less* specific reply while citing "specificity" as its reason - the verdict didn't track its
+own stated criteria. This is the same small-model-judgment unreliability `app/verifier.py` already
+discloses for ticket classification, now showing up in the judge role. Not fully fixable without a
+genuinely distinct/stronger model available in this environment, but given the same honest
+treatment as everywhere else in this project: added `JUDGE_MODEL` (mirroring `VERIFIER_MODEL`) so
+the critic can run on a different model than the builder the moment one is available, with a
+viewer caption disclosing when it's falling back to judging with the same model it's grading.
+
+Re-verified the full loop after all three fixes, live, via direct Python calls (not just the
+Streamlit UI) on the same T-009 message: round 1 lost fairly (bar won on genuine specificity, no
+fabricated promise involved this time), round 2 resolved as a **tie** - and the judge's own
+reasoning for the tie was appropriately critical of both replies ("neither reply provides any
+information about what can be done to resolve the issue"), not a rubber stamp. Tie counts as a win
+by this module's own documented design (matching the bar is a legitimate pass, not just beating
+it) - worth being transparent that this particular win was a tie, not a clean victory, if asked.
+
+**Bug 4, caught by a follow-up round of the same outside review: the UI never showed which slot
+the candidate held, making correct behavior look like a bug.** A live run showed round 1 as
+"❌ bar won" with "Verdict: A", and round 2 as "✅ candidate won" also with "Verdict: A" - the
+reviewer correctly flagged that as inconsistent *unless* A/B are deliberately re-randomized per
+round, "and the UI doesn't explain that." The mechanism was already correct - `candidate_slot` is
+computed and stored in `history` at `app/gauntlet_loop.py:142` every round specifically so the
+blind draw is auditable - but `viewer/app.py` never rendered it, so two rounds that were each
+correctly judged could look self-contradictory to anyone reading the screen instead of the code.
+Fixed by displaying the round's actual blind draw explicitly: which reply slot the candidate held,
+which slot the bar held, and a verdict caption that spells out "(that's the candidate/bar this
+round)" rather than a bare letter. Verified via two direct Python runs of `run_gauntlet_loop()`
+with the new render logic applied by hand to the returned history: one where the candidate drew
+slot B and won as "Reply B", one where it drew slot A and won as "Reply A" - both now unambiguous
+without needing to know the internal randomization to read them correctly.

@@ -22,6 +22,33 @@ methodology and every number below is measured directly, not estimated. See
 [BUILD_LOG.md](BUILD_LOG.md) for the complete phase-by-phase history, including the mistakes
 found and fixed along the way.
 
+## The Gauntlet Loop
+
+Most "AI quality" checks are the model grading its own homework - a self-invented rubric that
+drifts more lenient every round. This project implements the actual **Gauntlet Loop** technique
+(credit: [Matt Shumer](https://github.com/mshumer), from
+[Claude of Duty](https://github.com/mshumer/Claude-of-Duty); packaged as a skill by
+[RoboNuggets](https://github.com/robonuggets/gauntlet-loop)) on the one artifact in this pipeline
+where iterative quality genuinely helps - the reply drafted for a human agent:
+
+1. A **builder** (the existing reply-drafting model call) writes a candidate reply.
+2. A **separate critic**, with a completely fresh context and zero knowledge of how the builder
+   got there, **blindly compares** it against a curated, undeniably-good reference reply - labels
+   stripped to "Reply A" / "Reply B", randomized each round, so there's no tell.
+3. The critic gives a **pick, not a score** - "A", "B", or "tie" - because scores drift upward
+   every round and a binary choice can't.
+4. If the candidate loses, the critic's specific critique feeds directly into the next attempt.
+   The loop exits when the candidate wins, not after a fixed number of rounds (capped at 3 here
+   purely for latency/cost in a live product - disclosed, not hidden).
+
+**This is deliberately not how the Safety Gauntlet works** (see Architecture below) - moving
+money needs a hard, unarguable, zero-latency yes/no gate, and "keep iterating until it's good
+enough" is the wrong shape for that. It's the right shape for reply quality, which is exactly why
+the two live side by side here doing different jobs instead of one trying to do both.
+
+Try it: open any escalated ticket in the **Ticket Queue** tab and click **🥊 Run Gauntlet Loop**
+under the drafted reply.
+
 ## Architecture
 
 ```
@@ -121,8 +148,10 @@ scripts/
   **Safety Gauntlet breakdown** (three independent, deterministic critics - Evidence, Security,
   Policy - zero extra model calls), a **Resolution Trust Score** (a continuous 0-100 autonomy
   score replacing a flat amount cutoff), an **Evidence Graph** (the claim, order, and critic
-  verdicts as a graph instead of a JSON dump), and a **PII Firewall** panel showing exactly what
-  the model saw when a message contains a phone number, email, or card number. Includes a
+  verdicts as a graph instead of a JSON dump), a **PII Firewall** panel showing exactly what
+  the model saw when a message contains a phone number, email, or card number, and - for any
+  escalated ticket - the **🥊 Gauntlet Loop** (see above): builder drafts a reply, a fresh-context
+  critic blindly compares it against a real quality bar, and it rewrites until it wins. Includes a
   free-text box to run your own ticket through the pipeline.
 - **Approval Queue** — high-value refunds that cleared every check but still need a human;
   Approve executes a real transaction, Reject/Take Over don't.

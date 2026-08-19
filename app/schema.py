@@ -60,3 +60,16 @@ class AgentAssist(BaseModel):
     escalation_risk: EscalationRisk = Field(
         description="How likely this customer is to churn or escalate further if handled poorly"
     )
+
+
+class GauntletWinner(str, Enum):
+    a = "A"
+    b = "B"
+    tie = "tie"
+
+
+class GauntletVerdict(BaseModel):
+    winner: GauntletWinner = Field(
+        description="Which reply better serves the customer - A, B, or tie only if truly indistinguishable"
+    )
+    reason: str = Field(description="One or two sentences, specific enough that a writer could act on it")

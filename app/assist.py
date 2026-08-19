@@ -30,8 +30,11 @@ def draft_agent_assist(
     )
     if order is None:
         user_content += (
-            "\n\nNo order is on file for this ticket - explicitly ask the customer for their "
-            "order number/ID in the draft reply, since that's what's actually blocking progress."
+            "\n\nNo order is on file for this ticket. If resolving this genuinely requires an "
+            "order (e.g. a refund or delivery question), explicitly ask for the order number/ID "
+            "in the draft reply. If the issue has nothing to do with a specific order (e.g. an "
+            "account/login problem), do NOT ask for an order number - ask for whatever "
+            "information is actually needed instead (e.g. the account email)."
         )
     if extra_instruction:
         user_content += f"\n\n{extra_instruction}"
