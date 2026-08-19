@@ -244,11 +244,18 @@ def render_result(message, result, key_prefix="queue"):
                         col_cand.caption(h["candidate_reply"])
                         col_bar.markdown(f"*Quality bar (reference) — was Reply {bar_slot}*")
                         col_bar.caption(h["bar_reply"])
-                        st.caption(
-                            f"Judge's verdict: **Reply {h['verdict_winner']}** "
-                            f"(that's the {'candidate' if h['candidate_won'] else 'bar'} this round) — "
-                            f"{h['verdict_reason']}"
-                        )
+                        if h["verdict_winner"] == "tie":
+                            st.caption(
+                                "Judge's verdict: **tie** (ties count as a pass for the candidate, by "
+                                f"this module's design - the judge did not prefer either reply) — "
+                                f"{h['verdict_reason']}"
+                            )
+                        else:
+                            st.caption(
+                                f"Judge's verdict: **Reply {h['verdict_winner']}** "
+                                f"(that's the {'candidate' if h['candidate_won'] else 'bar'} this round) — "
+                                f"{h['verdict_reason']}"
+                            )
                 st.text_area(
                     "Final reply after the Gauntlet Loop", gauntlet_result["final_reply"].draft_reply,
                     height=100, key=f"gauntlet_final_{key_prefix}",

@@ -1097,3 +1097,27 @@ phrase from one reply to the other - a real mitigation, not a full fix, since a 
 misattribute content under this instruction. The honest fix for this class of problem remains what
 `JUDGE_MODEL` already provides: run the critic on a genuinely distinct, stronger model the moment
 one is available.
+
+## The Gauntlet Loop, round 4: a stale server process masked the fixes, plus one real tie-rendering bug
+
+A follow-up live screenshot still showed both bug 5 symptoms (order-language leak) after the fixes
+above were committed. The code was correct - the running Streamlit process was not. Streamlit
+reruns `viewer/app.py` on every interaction, but it does not re-import already-loaded submodules
+(`app/assist.py`, `app/gauntlet_loop.py`) for the life of the process, so a server started before
+the fix continued executing the old in-memory `SYSTEM_PROMPT`/`JUDGE_SYSTEM_PROMPT` even though the
+files on disk, and the commit, were already correct. Confirmed via `ps -ef`: the server had been
+running since before the fix commit's timestamp. Fixed by restarting the process. Re-verified
+independently via 8 fresh rounds through `run_gauntlet_loop()` in new Python processes: zero order
+mentions (down from a leak on every round before the fix) - this is what should have been checked
+immediately after the round-3 fixes landed, not assumed.
+
+The same screenshot also caught a real, separate bug: when `verdict_winner == "tie"`, the caption
+rendered "Judge's verdict: **Reply tie**" and "(that's the candidate this round)" - which reads as
+though the judge affirmatively picked the candidate's slot, when a tie means the judge found neither
+reply better. Fixed by giving the tie case its own caption: "Judge's verdict: **tie** (ties count
+as a pass for the candidate, by this module's design - the judge did not prefer either reply)",
+still followed by the judge's actual reasoning so nothing is hidden. Re-verified: of 8 fresh rounds,
+3 came back as ties, and in more than one of those the judge's free-text reasoning still leaned
+toward one reply despite the structured field saying "tie" (e.g. "Reply B is more empathetic...
+while Reply A is more direct but lacks concrete next steps") - the same disclosed small-model
+inconsistency as bug 3, now honestly labeled instead of overstated as a decisive candidate win.
