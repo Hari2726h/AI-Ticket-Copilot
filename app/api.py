@@ -1,5 +1,5 @@
 """Minimal FastAPI wrapper around process_ticket() - this is the pluggability story: a real
-ticketing system (Kapture's own, or anything else) can call this endpoint as a webhook instead of
+ticketing system (yours, or anything else) can call this endpoint as a webhook instead of
 this being a local-only demo script.
 """
 from fastapi import FastAPI

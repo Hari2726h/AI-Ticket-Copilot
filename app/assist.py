@@ -12,17 +12,27 @@ not be auto-resolved. Read the customer's message and the reason it was escalate
 - summary: one sentence describing what the customer wants, for an agent skimming a queue.
 - draft_reply: a short, polite reply the agent could send after light editing. Acknowledge the \
 customer's issue specifically. Do NOT promise a refund, discount, or any other concession - the \
-agent decides that. If relevant, say the request is being reviewed by the team.
+agent decides that. If relevant, say the request is being reviewed by the team. If you are told \
+no order is on file for this ticket, the single most useful thing you can do is explicitly ask \
+the customer for their order number/ID in the reply - don't just vaguely mention "additional \
+information", name the specific thing needed.
 - escalation_risk: "high" if the customer sounds angry, mentions repeated contact, threatens to \
 leave/chargeback/go to social media; "medium" if frustrated but reasonable; "low" if calm or \
 neutral."""
 
 
-def draft_agent_assist(customer_message: str, escalation_reason: str, extra_instruction: str = None) -> AgentAssist:
+def draft_agent_assist(
+    customer_message: str, escalation_reason: str, order: dict = None, extra_instruction: str = None
+) -> AgentAssist:
     user_content = (
         f"Customer message: {customer_message}\n\n"
         f"This ticket was escalated to a human because: {escalation_reason}"
     )
+    if order is None:
+        user_content += (
+            "\n\nNo order is on file for this ticket - explicitly ask the customer for their "
+            "order number/ID in the draft reply, since that's what's actually blocking progress."
+        )
     if extra_instruction:
         user_content += f"\n\n{extra_instruction}"
 

@@ -1,0 +1,72 @@
+[
+  {
+    "id": "IC-001",
+    "order_id": "O-511",
+    "customer_message": "Package hasn't moved for 5 days, what's going on?"
+  },
+  {
+    "id": "IC-002",
+    "order_id": "O-512",
+    "customer_message": "Where is my Bangalore delivery? It's been stuck for ages."
+  },
+  {
+    "id": "IC-003",
+    "order_id": "O-513",
+    "customer_message": "My shipment is stuck at the hub, please help me figure out what's happening."
+  },
+  {
+    "id": "IC-004",
+    "order_id": "O-514",
+    "customer_message": "Delivery delayed again - this is the second time this has happened to me."
+  },
+  {
+    "id": "IC-005",
+    "order_id": "O-515",
+    "customer_message": "Tracking says Bangalore hub for 4 days now, no movement at all."
+  },
+  {
+    "id": "IC-006",
+    "order_id": "O-516",
+    "customer_message": "My order is not moving on the tracker at all, can someone check on this?"
+  },
+  {
+    "id": "IC-007",
+    "order_id": "O-517",
+    "customer_message": "Any update on my delivery? It's stuck somewhere and I have no idea why."
+  },
+  {
+    "id": "IC-008",
+    "order_id": "O-518",
+    "customer_message": "This is ridiculous, my package has been stuck in Bangalore for almost a week now."
+  },
+  {
+    "id": "IC-009",
+    "order_id": "O-519",
+    "customer_message": "Where is my order? It's a bit late but no major rush.",
+    "notes": "noise - Mumbai/BlueDart, not Bangalore/Delhivery, should NOT join the incident cluster"
+  },
+  {
+    "id": "IC-010",
+    "order_id": "O-520",
+    "customer_message": "Quick question about my delivery timing, just want an update.",
+    "notes": "noise - Chennai/Ekart, should NOT join the incident cluster"
+  },
+  {
+    "id": "IC-011",
+    "order_id": "O-523",
+    "customer_message": "My order arrived damaged and I'd like a refund for it please.",
+    "notes": "same region/carrier as the incident (Bangalore/Delhivery), but this order was actually DELIVERED, not stuck in transit - a damaged-item complaint, not the same operational problem. Tests that clustering keys on real delivery_status data, not just region+carrier."
+  },
+  {
+    "id": "IC-012",
+    "order_id": "O-521",
+    "customer_message": "My delivery is running late, any idea when it'll show up?",
+    "notes": "noise - Pune/XpressBees, should NOT join the incident cluster"
+  },
+  {
+    "id": "IC-013",
+    "order_id": "O-522",
+    "customer_message": "Delivery hasn't arrived yet and I'm getting worried, can you check the status?",
+    "notes": "noise - Delhi/Delhivery, same carrier as the incident but different region - tests that BOTH region and carrier must match, not just one"
+  }
+]

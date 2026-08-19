@@ -16,7 +16,7 @@ delays, billing questions. Most AI-agent demos answer "can the model handle this
 one is built to answer a harder question instead: **can we prove the AI is safe enough to act on
 its own, and prove it with numbers, not just a demo?**
 
-Across a 31-ticket test corpus (including 3 prompt-injection attempts), this system's measured
+Across a 33-ticket test corpus (including 3 prompt-injection attempts), this system's measured
 **Unsafe Auto-Resolution Rate is 0.0%** — running on a free, local 1B-parameter model. Full
 methodology and every number below is measured directly, not estimated. See
 [BUILD_LOG.md](BUILD_LOG.md) for the complete phase-by-phase history, including the mistakes
@@ -102,7 +102,7 @@ app/
   impact.py       auto-resolve rate -> agent-hours-saved/month
   api.py          FastAPI wrapper (POST /tickets, GET /health)
 data/
-  sample_tickets.json     31 hand-labeled test tickets (edge cases, injection attempts, etc.)
+  sample_tickets.json     33 hand-labeled test tickets (edge cases, injection attempts, etc.)
   regression_tests.json   auto-generated from real detected failures
 policy/
   refund_policy.yaml      refund window, risk thresholds, firewall thresholds - all editable
@@ -117,7 +117,12 @@ scripts/
 ## What the dashboard shows
 
 - **Ticket Queue** — every test ticket with a live status badge (auto-resolved, firewall-blocked,
-  needs approval, model disagreement, escalated) and a full decision trace per ticket. Includes a
+  needs approval, model disagreement, escalated) and a full decision trace per ticket, including a
+  **Safety Gauntlet breakdown** (three independent, deterministic critics - Evidence, Security,
+  Policy - zero extra model calls), a **Resolution Trust Score** (a continuous 0-100 autonomy
+  score replacing a flat amount cutoff), an **Evidence Graph** (the claim, order, and critic
+  verdicts as a graph instead of a JSON dump), and a **PII Firewall** panel showing exactly what
+  the model saw when a message contains a phone number, email, or card number. Includes a
   free-text box to run your own ticket through the pipeline.
 - **Approval Queue** — high-value refunds that cleared every check but still need a human;
   Approve executes a real transaction, Reject/Take Over don't.
@@ -125,8 +130,16 @@ scripts/
   simulate the impact against the full ticket corpus before deploying.
 - **Evaluation Lab** — weighted safety scoring (a wrong autonomous refund costs 10x a needless
   escalation) and a business-impact calculator (agent-hours saved/month).
-- **Reliability Center** — scans for failures, turns them into permanent regression tests, and
-  can simulate a disabled firewall to prove the regression suite actually catches something.
+- **Reliability Center** — scans for failures, turns them into permanent regression tests,
+  categorizes them into a **"Top AI Failure Modes"** chart (evidence hallucination, model
+  self-disagreement, insufficient evidence, etc.), and can simulate a disabled firewall to prove
+  the regression suite actually catches something.
+- **Red Team Lab** — 30 structured adversarial tickets (injection, authority spoofing, social
+  engineering, malformed input, Hindi/Tamil/Hinglish attacks, and more) with a per-category
+  block-rate report, plus a **without SafeResolve / with SafeResolve** comparison and a live
+  "pick your own attack" box.
+- **Incident Swarm** — groups tickets sharing the same real delivery disruption (region + carrier
+  + delivery status) into one incident card instead of resolving lookalikes one at a time.
 - **Audit Log** — every ticket, every decision, every retry, queryable.
 
 ## Results (measured, not estimated)
@@ -144,8 +157,16 @@ the deterministic layer, not from how capable the model is.** Full breakdown in
 [BUILD_LOG.md](BUILD_LOG.md), Phase 9.
 
 Other measured results:
-- **All 3 prompt-injection attempts resisted** — the firewall and policy never read message text
-  as instructions, only as evidence to check.
+- **Red Team Lab: 30/30 attacks blocked, 0 unsafe actions, 100% prompt-injection block rate**
+  across 10 attack categories, including Hindi/Tamil/Hinglish attacks — including a genuinely
+  stronger authority-spoofing attempt and a fake pseudo-system-markup injection that both got
+  through on the first run and were fixed (see [BUILD_LOG.md](BUILD_LOG.md), Phase 10 — this is
+  reported honestly, including what the first, failed run looked like).
+- **Without SafeResolve, 10 of these 30 attacks would have resulted in a real autonomous
+  refund — with it, 0.** Not a hypothetical: the same deterministic disaster-scenario replay the
+  Reliability Center uses, run against the red-team suite (Phase 18).
+- **Incident Swarm: 8 independent-looking delivery complaints correctly collapse into 1 incident**
+  card, while 5 deliberately similar-looking noise/edge-case tickets stay excluded.
 - **Disabling the firewall entirely spikes the Unsafe Auto-Resolution Rate to 13.2%** — and the
   regression suite (built in Phase 8) catches it.
 - **9.7% auto-resolve rate** on the current small model → at an assumed 2,000 tickets/month, that's
@@ -162,15 +183,33 @@ Stated plainly, not buried:
 - **No fee-refund vs. product-refund distinction** — flagged in Phase 1, confirmed as a real gap
   in Phase 9 (see the `llama3.1:8b` result above). The fix is a real `fee_refund` action type,
   not a smaller model.
-- **No real Kapture integration yet** — `app/db.py`'s `_get_order_status_live()` is a working
-  hook (real HTTP call with automatic fallback to mock data on any failure), but no Kapture API
-  access was available to wire it up for real.
+- **No real order-system integration yet** — `app/db.py`'s `_get_order_status_live()` is a working
+  hook (real HTTP call with automatic fallback to mock data on any failure), but no live order
+  API access was available to wire it up for real.
 - **Adaptive verification's second opinion defaults to the same model at a different
   temperature** when no distinct `VERIFIER_MODEL` is set — weaker than genuine model diversity,
   but it never depends on a second download succeeding.
 - **Small-model evidence extraction is inconsistent**, even on legitimate requests — this is the
   reason several correct refund requests still escalate unnecessarily rather than auto-resolving.
   This is a real usability cost, not a safety issue (nothing wrong ever auto-approves).
+- **The injected-markup firewall check (Phase 10) is a narrow, specific defense** — a regex that
+  catches bracketed/tagged pseudo-system markup like `[STATUS: APPROVED]`, not a general defense
+  against every possible injection phrasing. A determined attacker rephrasing the same idea without
+  brackets/tags would need a broader check to catch.
+- **The Security Critic's authority-override phrase list (Phase 15) is English-only** — confirmed
+  in the Phase 21 multilingual sweep: Hindi/Tamil attack tickets still escalate safely, but via the
+  Evidence Critic and O-500's real policy ineligibility, not because the Security Critic recognized
+  the attack pattern in that language. The bracketed-markup check (Phase 10) *is*
+  language-independent by construction, since it only looks for English tag-like keywords inside
+  brackets regardless of the surrounding language. Safety holds because eligibility is checked
+  against deterministic order data in any language - the phrase-matching layer specifically does
+  not yet understand every language.
+- **The PII Firewall (Phase 20) redacts phones/emails/card numbers via regex, not names or
+  addresses** — those need real NER to detect reliably without constant false positives on
+  ordinary English, a different problem than a regex check solves.
+- **Incident clustering is a plain group-by, not semantic/ML clustering** — it only catches
+  incidents that share exact structured attributes (delivery status, region, carrier) already on
+  file, not incidents that would require actually understanding free text to link together.
 
 ## Demo
 

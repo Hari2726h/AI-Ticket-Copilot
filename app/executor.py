@@ -1,5 +1,5 @@
 """Mock action execution. These simulate the effect of an authorized action - a real
-integration would call Kapture's order/refund APIs here instead. Every call returns a
+integration would call your real order/refund APIs here instead. Every call returns a
 transaction ID so the pipeline can prove something actually happened, not just decided.
 """
 from datetime import datetime

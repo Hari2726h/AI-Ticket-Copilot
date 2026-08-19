@@ -24,7 +24,8 @@ def _setup_audit_db():
             reply_validated INTEGER,
             reply_violations TEXT,
             reply_retries INTEGER,
-            execution_result TEXT
+            execution_result TEXT,
+            duration_seconds REAL
         )
     """)
     conn.commit()
@@ -39,8 +40,8 @@ def log_decision(entry):
         INSERT INTO audit_log (
             ticket_id, timestamp, model, requested_action, confidence, evidence,
             firewall_passed, risk, decision_action, decision_reason,
-            reply_validated, reply_violations, reply_retries, execution_result
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            reply_validated, reply_violations, reply_retries, execution_result, duration_seconds
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             entry["ticket_id"],
@@ -57,6 +58,7 @@ def log_decision(entry):
             json.dumps(entry["reply_violations"]),
             entry["reply_retries"],
             json.dumps(entry["execution_result"]) if entry["execution_result"] else None,
+            entry.get("duration_seconds"),
         ),
     )
     conn.commit()
@@ -74,8 +76,8 @@ def log_approval_action(ticket_id, human_decision, execution_result=None):
         INSERT INTO audit_log (
             ticket_id, timestamp, model, requested_action, confidence, evidence,
             firewall_passed, risk, decision_action, decision_reason,
-            reply_validated, reply_violations, reply_retries, execution_result
-        ) VALUES (?, ?, ?, NULL, NULL, NULL, 1, NULL, ?, ?, 1, '[]', 0, ?)
+            reply_validated, reply_violations, reply_retries, execution_result, duration_seconds
+        ) VALUES (?, ?, ?, NULL, NULL, NULL, 1, NULL, ?, ?, 1, '[]', 0, ?, NULL)
         """,
         (
             ticket_id,
